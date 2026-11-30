@@ -35,6 +35,15 @@ public sealed class WorkflowContractTests
             "MALIEV-Co-Ltd/Legacy.Maliev.Workflows/actions/dotnet-validate@main # e3a6093324a24968876782153286f52db8b29fd8");
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("          dotnet-version: '10.0.x'\n")]
+    [InlineData("          dotnet-version: '11.0.x'\n")]
+    public void BuildAndTest_RejectsUnpinnedNativeSdk(string replacement)
+    {
+        AssertMutationRejected("          dotnet-version: '11.0.100'\n", replacement);
+    }
+
     [Fact]
     public void BuildAndTest_RejectsMissingOwnedCoverageGate()
     {
@@ -291,6 +300,7 @@ internal static partial class WorkflowContractValidator
             new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["solution"] = "Legacy.Maliev.OrderService.slnx",
+                ["dotnet-version"] = "11.0.100",
                 ["use-local-maliev-dependencies"] = "true",
             });
     }

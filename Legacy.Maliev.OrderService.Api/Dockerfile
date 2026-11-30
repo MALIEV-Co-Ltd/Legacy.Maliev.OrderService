@@ -8,7 +8,7 @@ RUN git clone --filter=blob:none --no-checkout https://github.com/MALIEV-Co-Ltd/
     && git -C /dependencies/Legacy.Maliev.ServiceDefaults checkout 7edcd961024868513fd5f373cab3dcb261197f77 \
     && git clone --filter=blob:none --no-checkout https://github.com/MALIEV-Co-Ltd/Legacy.Maliev.CompatibilityContracts.git /dependencies/Legacy.Maliev.CompatibilityContracts \
     && git -C /dependencies/Legacy.Maliev.CompatibilityContracts checkout 78e48ffc4ee000df0510cba5e7c7a3c4c4d539d7
-COPY nuget.config .
+COPY nuget.config Directory.Build.props ./
 COPY Legacy.Maliev.OrderService.Api/Legacy.Maliev.OrderService.Api.csproj Legacy.Maliev.OrderService.Api/
 COPY Legacy.Maliev.OrderService.Application/Legacy.Maliev.OrderService.Application.csproj Legacy.Maliev.OrderService.Application/
 COPY Legacy.Maliev.OrderService.Domain/Legacy.Maliev.OrderService.Domain.csproj Legacy.Maliev.OrderService.Domain/
@@ -20,7 +20,7 @@ RUN dotnet publish Legacy.Maliev.OrderService.Api/Legacy.Maliev.OrderService.Api
     --configuration Release --no-restore --output /app /p:UseAppHost=false \
     -p:MalievWorkspaceRoot=/dependencies
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 WORKDIR /app
 COPY --from=build --chown=$APP_UID:$APP_UID /app .
 USER $APP_UID
