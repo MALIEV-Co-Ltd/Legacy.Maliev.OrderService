@@ -1,6 +1,6 @@
 # Legacy.Maliev.OrderService
 
-Public, sanitized .NET 10 extraction merging the private legacy Order and OrderStatus APIs. It
+Public, sanitized .NET 11 extraction merging the private legacy Order and OrderStatus APIs. It
 preserves 55 actions and 56 route templates across `/Orders`, order files/catalogs/processes,
 `/OrderStatuses`, available transitions, and history (including all 14 named status shortcuts).
 
