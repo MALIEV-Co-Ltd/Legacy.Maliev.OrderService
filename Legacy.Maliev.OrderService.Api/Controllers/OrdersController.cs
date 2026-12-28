@@ -15,6 +15,7 @@ public sealed class OrdersController(IOrderService s, IIdempotencyStore idem) : 
     [HttpPost, RequirePermission(OrderPermissions.Create, IsCritical = true)]
     public async Task<IActionResult> CreateOrderAsync(UpsertOrderRequest i, [FromHeader(Name = "Idempotency-Key")] string? key, CancellationToken c)
     {
+        if (i is null) return BadRequest();
         if (InvalidRequest(i) is { } invalid) return invalid;
 
         try
@@ -76,6 +77,7 @@ public sealed class OrdersController(IOrderService s, IIdempotencyStore idem) : 
     [HttpPut("{id:int}"), RequirePermission(OrderPermissions.Update, ResourcePathTemplate = "/orders/{id}", IsCritical = true)]
     public async Task<IActionResult> UpdateOrderAsync(int id, UpsertOrderRequest i, [FromHeader(Name = "X-Expected-Modified-Date")] DateTimeOffset? expected, CancellationToken c)
     {
+        if (i is null) return BadRequest();
         if (InvalidRequest(i) is { } invalid) return invalid;
 
         return (await s.UpdateOrderAsync(id, i, expected, c)) switch

@@ -255,6 +255,38 @@ public sealed class OrderControllerContractTests
     }
 
     [Theory]
+    [InlineData(null)]
+    [InlineData("create-order")]
+    public async Task CreateOrderAsync_NullRequest_ReturnsEmptyBadRequestBeforeReservation(string? key)
+    {
+        var service = new Mock<IOrderService>(MockBehavior.Strict);
+        var idempotency = new Mock<IIdempotencyStore>(MockBehavior.Strict);
+        var controller = WithPrincipal(new OrdersController(service.Object, idempotency.Object), "employee-a");
+
+        var result = await controller.CreateOrderAsync(null!, key, CancellationToken.None);
+
+        Assert.Equal(StatusCodes.Status400BadRequest, Assert.IsType<BadRequestResult>(result).StatusCode);
+        service.VerifyNoOtherCalls();
+        idempotency.VerifyNoOtherCalls();
+    }
+
+    [Theory]
+    [InlineData(42)]
+    [InlineData(int.MaxValue)]
+    public async Task UpdateOrderAsync_NullRequest_ReturnsEmptyBadRequestBeforeLookup(int id)
+    {
+        var service = new Mock<IOrderService>(MockBehavior.Strict);
+        var idempotency = new Mock<IIdempotencyStore>(MockBehavior.Strict);
+        var controller = new OrdersController(service.Object, idempotency.Object);
+
+        var result = await controller.UpdateOrderAsync(id, null!, null, CancellationToken.None);
+
+        Assert.Equal(StatusCodes.Status400BadRequest, Assert.IsType<BadRequestResult>(result).StatusCode);
+        service.VerifyNoOtherCalls();
+        idempotency.VerifyNoOtherCalls();
+    }
+
+    [Theory]
     [InlineData(101, 1)]
     [InlineData(1, 251)]
     public async Task CreateOrder_RejectsOversizedTextBeforeRepository(int nameLength, int descriptionLength)
