@@ -1,3 +1,5 @@
+using System.Diagnostics.Metrics;
+using System.Globalization;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
@@ -18,6 +20,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
+using OpenTelemetry.Metrics;
 
 namespace Legacy.Maliev.OrderService.Tests.Api;
 
@@ -26,6 +29,48 @@ public sealed class OrderPrivateRequestObservationHttpTests
     private const string InstanceHeader = "X-Maliev-Health-Instance";
     private const string NonceHeader = "X-Maliev-Diagnostic-Id";
     private const string DiagnosticPath = "/internal/diagnostics/observability";
+
+    /// <summary>Checks mixed numeric measurements through the existing Order metrics endpoint.</summary>
+    [Fact]
+    public async Task OrderMetrics_ReturnsCounterGaugeAndHistogramSamples()
+    {
+        var prefix = $"order_{Guid.NewGuid():N}";
+        using var meter = new Meter(prefix, "1.0.0");
+        await using var factory = new ObservationHost(kestrel: false);
+        await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.ConfigureOpenTelemetryMeterProvider(metrics => metrics.AddMeter(meter.Name))));
+        using var client = host.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        Assert.IsType<TestServer>(host.Services.GetRequiredService<IServer>());
+        Assert.False(host.Services.GetRequiredService<IOptions<OrderDeletionWorkerOptions>>().Value.Enabled);
+        Assert.False(host.Services.GetRequiredService<IOptions<OrderDeletionRecoveryOptions>>().Value.Enabled);
+
+        meter.CreateCounter<long>($"{prefix}_operations").Add(7);
+        meter.CreateGauge<double>($"{prefix}_fraction").Record(2.75);
+        meter.CreateHistogram<double>($"{prefix}_duration").Record(0.375);
+
+        client.DefaultRequestHeaders.Accept.ParseAdd("text/plain; version=0.0.4");
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var response = await client.GetAsync("/order/metrics", deadline.Token);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync(deadline.Token);
+        var lines = body.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        Assert.NotEmpty(lines);
+        Assert.Equal("text/plain", response.Content.Headers.ContentType?.MediaType);
+        AssertSample($"{prefix}_operations_total", 7);
+        AssertSample($"{prefix}_fraction", 2.75);
+        AssertSample($"{prefix}_duration_count", 1);
+        AssertSample($"{prefix}_duration_sum", 0.375);
+
+        void AssertSample(string name, double expected)
+        {
+            var line = Assert.Single(lines, row => row.StartsWith(name + " ", StringComparison.Ordinal)
+                || row.StartsWith(name + "{", StringComparison.Ordinal));
+            // The exporter may add scope labels before the value and a timestamp after it.
+            var start = line[name.Length] == '{' ? line.IndexOf('}') + 1 : name.Length;
+            var value = line[start..].TrimStart().Split(' ', 2)[0];
+            Assert.Equal(expected, double.Parse(value, CultureInfo.InvariantCulture));
+        }
+    }
 
     [Fact]
     public async Task ProductionProgram_RegisteredGetHealthHasStablePerHostIdentityWithoutProbeEvents()
