@@ -55,6 +55,7 @@ public sealed class OrderOpenApiHttpContractTests(OrderDeletionReadinessFixture 
         var document = await DocumentAsync();
         Assert.StartsWith("3.", document["openapi"]!.GetValue<string>());
         Assert.Equal("Legacy MALIEV Order Service API", document["info"]!["title"]!.GetValue<string>());
+        Assert.Equal("Temporary compatibility API for order and order-status contracts.", document["info"]!["description"]!.GetValue<string>());
         var probes = new[] { "/order/aspire-liveness", "/order/liveness" };
         foreach (var probe in probes)
             Assert.NotNull(Path(document, probe)["get"]);
